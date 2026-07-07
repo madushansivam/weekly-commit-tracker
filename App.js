@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { StyleSheet, Text, View, FlatList, Pressable } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const STORAGE_KEY = '@commitments_data';
 
 const initialCommitments = [
   { id: '1', text: 'Publish one piece of content', done: false },
@@ -13,12 +16,35 @@ const initialCommitments = [
 export default function App() {
   const [commitments, setCommitments] = useState(initialCommitments);
 
-  const toggleDone = (id) => {
-    setCommitments((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, done: !item.done } : item
-      )
+  // 1. Load data from AsyncStorage when the app starts up
+  useEffect(() => {
+    const loadSavedCommitments = async () => {
+      try {
+        const savedData = await AsyncStorage.getItem(STORAGE_KEY);
+        if (savedData !== null) {
+          setCommitments(JSON.parse(savedData));
+        }
+      } catch (error) {
+        console.error("Failed to load commitments from storage:", error);
+      }
+    };
+
+    loadSavedCommitments();
+  }, []);
+
+  // 2. Toggle state and write the new array straight to AsyncStorage
+  const toggleDone = async (id) => {
+    const updatedCommitments = commitments.map((item) =>
+      item.id === id ? { ...item, done: !item.done } : item
     );
+    
+    setCommitments(updatedCommitments);
+
+    try {
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedCommitments));
+    } catch (error) {
+      console.error("Failed to save commitments to storage:", error);
+    }
   };
 
   return (
